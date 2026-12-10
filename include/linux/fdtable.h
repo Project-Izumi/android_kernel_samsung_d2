@@ -94,6 +94,11 @@ struct vfsmount;
 struct dentry;
 
 extern int expand_files(struct files_struct *, int nr);
+extern int __alloc_fd(struct files_struct *files, unsigned start,
+		      unsigned end, unsigned flags);
+extern void __fd_install(struct files_struct *files, unsigned int fd,
+			 struct file *file);
+extern int __close_fd(struct files_struct *files, unsigned int fd);
 extern void free_fdtable_rcu(struct rcu_head *rcu);
 extern void __init files_defer_init(void);
 

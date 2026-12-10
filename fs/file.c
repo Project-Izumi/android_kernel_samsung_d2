@@ -245,7 +245,7 @@ static int expand_fdtable(struct files_struct *files, int nr)
  * expanded and execution may have blocked.
  * The files->file_lock should be held on entry, and will be held on exit.
  */
-int expand_files(struct files_struct *files, int nr)
+static int expand_files_limit(struct files_struct *files, int nr, unsigned end)
 {
 	struct fdtable *fdt;
 
@@ -255,7 +255,7 @@ int expand_files(struct files_struct *files, int nr)
 	 * N.B. For clone tasks sharing a files structure, this test
 	 * will limit the total number of files that can be opened.
 	 */
-	if (nr >= rlimit(RLIMIT_NOFILE))
+	if (nr >= end)
 		return -EMFILE;
 
 	/* Do we need to expand? */
@@ -268,6 +268,11 @@ int expand_files(struct files_struct *files, int nr)
 
 	/* All good, so we try */
 	return expand_fdtable(files, nr);
+}
+
+int expand_files(struct files_struct *files, int nr)
+{
+	return expand_files_limit(files, nr, rlimit(RLIMIT_NOFILE));
 }
 
 static int count_open_files(struct fdtable *fdt)
@@ -427,9 +432,9 @@ struct files_struct init_files = {
 /*
  * allocate a file descriptor, mark it busy.
  */
-int alloc_fd(unsigned start, unsigned flags)
+int __alloc_fd(struct files_struct *files, unsigned start, unsigned end,
+	       unsigned flags)
 {
-	struct files_struct *files = current->files;
 	unsigned int fd;
 	int error;
 	struct fdtable *fdt;
@@ -444,7 +449,7 @@ repeat:
 	if (fd < fdt->max_fds)
 		fd = find_next_zero_bit(fdt->open_fds, fdt->max_fds, fd);
 
-	error = expand_files(files, fd);
+	error = expand_files_limit(files, fd, end);
 	if (error < 0)
 		goto out;
 
@@ -475,6 +480,11 @@ repeat:
 out:
 	spin_unlock(&files->file_lock);
 	return error;
+}
+
+int alloc_fd(unsigned start, unsigned flags)
+{
+	return __alloc_fd(current->files, start, rlimit(RLIMIT_NOFILE), flags);
 }
 
 int get_unused_fd(void)
