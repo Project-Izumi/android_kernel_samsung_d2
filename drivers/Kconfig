@@ -168,3 +168,5 @@ source "drivers/coresight/Kconfig"
 source "drivers/sensors/Kconfig"
 
 endmenu
+
+source "drivers/android/Kconfig"
