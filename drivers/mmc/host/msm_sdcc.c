@@ -2355,6 +2355,8 @@ static inline int msmsdcc_vreg_init_reg(struct msm_mmc_reg_data *vreg,
 	vreg->reg = regulator_get(dev, vreg->name);
 	if (IS_ERR(vreg->reg)) {
 		rc = PTR_ERR(vreg->reg);
+		/* Platform data survives probe deferral; retry the lookup next time. */
+		vreg->reg = NULL;
 		pr_err("%s: regulator_get(%s) failed. rc=%d\n",
 			__func__, vreg->name, rc);
 		goto out;
@@ -2367,6 +2369,8 @@ static inline int msmsdcc_vreg_init_reg(struct msm_mmc_reg_data *vreg,
 			pr_err("%s: %s invalid constraints specified\n",
 					__func__, vreg->name);
 			rc = -EINVAL;
+			regulator_put(vreg->reg);
+			vreg->reg = NULL;
 		}
 	}
 
@@ -2378,6 +2382,8 @@ static inline void msmsdcc_vreg_deinit_reg(struct msm_mmc_reg_data *vreg)
 {
 	if (vreg->reg)
 		regulator_put(vreg->reg);
+	/* A later probe must not reuse the released handle. */
+	vreg->reg = NULL;
 }
 
 /* This init function should be called only once for each SDCC slot */
