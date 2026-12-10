@@ -52,8 +52,10 @@
 #include "f_rmnet_sdio.c"
 #include "f_rmnet_smd_sdio.c"
 #include "f_rmnet.c"
+#ifdef CONFIG_SND
 #include "f_audio_source.c"
 #include "f_midi.c"
+#endif
 #include "f_mass_storage.c"
 #include "u_serial.c"
 #include "u_sdio.c"
@@ -1859,6 +1861,7 @@ static struct android_usb_function accessory_function = {
 	.ctrlrequest	= accessory_function_ctrlrequest,
 };
 
+#ifdef CONFIG_SND
 static int audio_source_function_init(struct android_usb_function *f,
 			struct usb_composite_dev *cdev)
 {
@@ -1921,6 +1924,8 @@ static struct android_usb_function audio_source_function = {
 	.attributes	= audio_source_function_attributes,
 };
 
+#endif /* CONFIG_SND */
+
 static int android_uasp_connect_cb(bool connect)
 {
 	/*
@@ -1967,6 +1972,7 @@ static struct android_usb_function uasp_function = {
 	.bind_config	= uasp_function_bind_config,
 };
 
+#ifdef CONFIG_SND
 static int midi_function_init(struct android_usb_function *f,
 					struct usb_composite_dev *cdev)
 {
@@ -2021,6 +2027,8 @@ static struct android_usb_function midi_function = {
 	.attributes	= midi_function_attributes,
 };
 
+#endif /* CONFIG_SND */
+
 static struct android_usb_function *supported_functions[] = {
 #ifndef CONFIG_USB_ANDROID_SAMSUNG_COMPOSITE
 	&mbim_function,
@@ -2052,8 +2060,10 @@ static struct android_usb_function *supported_functions[] = {
 #ifdef CONFIG_USB_ANDROID_SAMSUNG_SIDESYNC
 	&conn_gadget_function,
 #endif
+#ifdef CONFIG_SND
 	&audio_source_function,
 	&midi_function,
+#endif
 	&uasp_function,
 	NULL
 };
