@@ -78,6 +78,11 @@
 #include "binder_alloc.h"
 #include "binder_trace.h"
 
+/* This 3.4 tree uses global uid_t credentials, before kuid_t conversion. */
+#ifdef CONFIG_USER_NS
+#error "Izumi Binder requires kuid_t credential backports before USER_NS support"
+#endif
+
 static HLIST_HEAD(binder_deferred_list);
 static DEFINE_MUTEX(binder_deferred_lock);
 
@@ -264,7 +269,7 @@ struct binder_context {
 	struct binder_node *binder_context_mgr_node;
 	struct mutex context_mgr_node_lock;
 
-	kuid_t binder_context_mgr_uid;
+	uid_t binder_context_mgr_uid;
 	const char *name;
 };
 
@@ -653,7 +658,7 @@ struct binder_transaction {
 	struct binder_priority	priority;
 	struct binder_priority	saved_priority;
 	bool    set_priority_called;
-	kuid_t	sender_euid;
+	uid_t	sender_euid;
 	binder_uintptr_t security_ctx;
 	/**
 	 * @lock:  protects @from, @to_proc, and @to_thread
@@ -4487,7 +4492,7 @@ retry:
 		}
 		trd->code = t->code;
 		trd->flags = t->flags;
-		trd->sender_euid = from_kuid(current_user_ns(), t->sender_euid);
+		trd->sender_euid = t->sender_euid;
 
 		t_from = binder_get_txn_from(t);
 		if (t_from) {
@@ -4908,7 +4913,7 @@ static int binder_ioctl_set_ctx_mgr(struct file *filp,
 	struct binder_proc *proc = filp->private_data;
 	struct binder_context *context = proc->context;
 	struct binder_node *new_node;
-	kuid_t curr_euid = current_euid();
+	uid_t curr_euid = current_euid();
 
 	mutex_lock(&context->context_mgr_node_lock);
 	if (context->binder_context_mgr_node) {
@@ -4919,12 +4924,10 @@ static int binder_ioctl_set_ctx_mgr(struct file *filp,
 	ret = security_binder_set_context_mgr(proc->tsk);
 	if (ret < 0)
 		goto out;
-	if (uid_valid(context->binder_context_mgr_uid)) {
-		if (!uid_eq(context->binder_context_mgr_uid, curr_euid)) {
+	if (context->binder_context_mgr_uid != (uid_t)-1) {
+		if (context->binder_context_mgr_uid != curr_euid) {
 			pr_err("BINDER_SET_CONTEXT_MGR bad uid %d != %d\n",
-			       from_kuid(&init_user_ns, curr_euid),
-			       from_kuid(&init_user_ns,
-					 context->binder_context_mgr_uid));
+			       curr_euid, context->binder_context_mgr_uid);
 			ret = -EPERM;
 			goto out;
 		}
@@ -6091,7 +6094,7 @@ static int __init init_binder_device(const char *name)
 	binder_device->miscdev.minor = MISC_DYNAMIC_MINOR;
 	binder_device->miscdev.name = name;
 
-	binder_device->context.binder_context_mgr_uid = INVALID_UID;
+	binder_device->context.binder_context_mgr_uid = (uid_t)-1;
 	binder_device->context.name = name;
 	mutex_init(&binder_device->context.context_mgr_node_lock);
 
